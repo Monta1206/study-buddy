@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Flashcards, { Flashcard } from '@/components/Flashcards';
 import MessageBubble from '@/components/MessageBubble';
 import { askModel, Message } from '@/lib/ai';
 const MODES = [
@@ -19,7 +20,26 @@ const MODES = [
     label: 'Revision plan',
     prompt: 'You are a study coach. Make a short revision plan for the topic the student gives, with 3 steps and one quick self-check question.',
   },
+  {
+    label: 'Flashcards',
+    prompt: 'You are a study helper. Make 5 flashcards about the topic the student gives. Answer only with a JSON array of objects like [{"question": "...", "answer": "..."}], with no other text.',
+  },
 ];
+function parseCards(content: string): Flashcard[] | null {
+  try {
+    const start = content.indexOf('[');
+    const end = content.lastIndexOf(']');
+    if (start === -1 || end === -1) return null;
+    const data = JSON.parse(content.slice(start, end + 1));
+    if (!Array.isArray(data)) return null;
+    const cards = data.filter(
+      (card) => typeof card?.question === 'string' && typeof card?.answer === 'string',
+    );
+    return cards.length > 0 ? cards : null;
+  } catch {
+    return null;
+  }
+}
 export default function ChatScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState('');
@@ -44,6 +64,10 @@ export default function ChatScreen() {
       setLoading(false);
     }
   }
+  function clear() {
+    setMessages([]);
+    setError('');
+  }
   return (
     <View style={styles.screen}>
       <View style={styles.modes}>
@@ -56,12 +80,18 @@ export default function ChatScreen() {
             <Text style={item.label === mode.label ? styles.modeTextActive : styles.modeText}>{item.label}</Text>
           </Pressable>
         ))}
+        <Pressable style={styles.clear} onPress={clear}>
+          <Text style={styles.clearText}>Clear</Text>
+        </Pressable>
       </View>
       <FlatList
         style={styles.list}
         data={messages}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <MessageBubble message={item} />}
+        renderItem={({ item }) => {
+          const cards = item.role === 'assistant' ? parseCards(item.content) : null;
+          return cards ? <Flashcards cards={cards} /> : <MessageBubble message={item} />;
+        }}
         ListEmptyComponent={<Text style={styles.empty}>Ask me anything about your courses.</Text>}
       />
       {loading && (
@@ -98,6 +128,7 @@ const styles = StyleSheet.create({
   },
   modes: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginBottom: 12,
   },
@@ -118,6 +149,16 @@ const styles = StyleSheet.create({
   },
   modeTextActive: {
     color: '#ffffff',
+  },
+  clear: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 99,
+    backgroundColor: '#fee2e2',
+  },
+  clearText: {
+    color: '#b91c1c',
+    fontWeight: '600',
   },
   list: {
     flex: 1,
