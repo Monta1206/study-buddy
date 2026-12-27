@@ -15,6 +15,10 @@ const MODES = [
     label: 'Fix my code',
     prompt: 'You are a programming tutor. Find the bug in the code the student sends, explain it briefly and show the corrected code.',
   },
+  {
+    label: 'Revision plan',
+    prompt: 'You are a study coach. Make a short revision plan for the topic the student gives, with 3 steps and one quick self-check question.',
+  },
 ];
 export default function ChatScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
